@@ -70,6 +70,8 @@ char batt_charge_full_path[PATH_LEN] = {0,};
 char batt_charge_full_design_path[PATH_LEN] = {0,};
 char batt_temperature_path[PATH_LEN] = {0,};
 char batt_voltage_path[PATH_LEN] = {0,};
+char batt_voltage_min_design_path[PATH_LEN] = {0,};
+char batt_voltage_max_design_path[PATH_LEN] = {0,};
 char batt_current_path[PATH_LEN] = {0,};
 char batt_present_path[PATH_LEN] = {0,};
 char batt_fake_battery_path[PATH_LEN] = {0,};
@@ -91,7 +93,7 @@ nyx_battery_ctia_t *get_battery_ctia_params(void)
  */
 int battery_percent(void)
 {
-	int now, full;
+	int now, full, min;
 	int capacity;
 
 	// TODO: Might first confirm that battery is present?
@@ -99,9 +101,11 @@ int battery_percent(void)
 	/* try capacity node first but keep in mind it's not supported by all power class devices */
 	if ((capacity = nyx_utils_read_value(batt_capacity_path)) < 0)
 	{
+		g_warning("Herrie nyx capacity");
 		/* capacity node is not available so next try is energy_full path */
 		if (g_file_test(batt_energy_full_path, G_FILE_TEST_EXISTS))
 		{
+		g_warning("Herrie nyx batt_energy_full_path");
 			if ((now = nyx_utils_read_value(batt_energy_now_path)) < 0)
 			{
 				return -1;
@@ -114,9 +118,10 @@ int battery_percent(void)
 
 			capacity = (100 * now / full);
 		}
-		/* as last try we can use charge_now path */
+		/* as another try we can use charge_now path */
 		else if (g_file_test(batt_charge_now_path, G_FILE_TEST_EXISTS))
 		{
+		 g_warning("Herrie nyx batt_charge_now_path");
 			if ((full = nyx_utils_read_value(batt_charge_full_path)) < 0)
 			{
 				return -1;
@@ -128,6 +133,29 @@ int battery_percent(void)
 			}
 
 			capacity = (100 * now / full);
+		}
+		/* as last try we can use voltage_now path */
+		else if (g_file_test(batt_voltage_path, G_FILE_TEST_EXISTS))
+		{
+		g_warning("Herrie nyx batt_voltage_path");
+			if ((full = nyx_utils_read_value(batt_voltage_max_design_path)) < 0)
+			{
+				return -1;
+			}
+			if ((min = nyx_utils_read_value(batt_voltage_min_design_path)) < 0)
+			{
+				return -1;
+			}
+			if ((now = nyx_utils_read_value(batt_voltage_path)) < 0)
+			{
+				return -1;
+			}
+			/* We want to take the relative percentage between voltage_min_design and voltage_max_design */
+            g_warning("Herrie capacity full %i", full);
+            g_warning("Herrie capacity now %i", now);
+            g_warning("Herrie capacity min %i", min);
+            g_warning("Herrie capacity capacity %i", capacity);
+			capacity = ((1 - ((full-now) / (full-min)))*100);
 		}
 		else
 		{
@@ -330,6 +358,8 @@ static void detect_battery_sysfs_paths()
 		         battery_sysfs_path);
 		snprintf(batt_temperature_path, PATH_LEN, "%s/temp", battery_sysfs_path);
 		snprintf(batt_voltage_path, PATH_LEN, "%s/voltage_now", battery_sysfs_path);
+		snprintf(batt_voltage_min_design_path, PATH_LEN, "%s/voltage_min_design", battery_sysfs_path);
+		snprintf(batt_voltage_max_design_path, PATH_LEN, "%s/voltage_max_design", battery_sysfs_path);
 		snprintf(batt_current_path, PATH_LEN, "%s/current_now", battery_sysfs_path);
 		snprintf(batt_present_path, PATH_LEN, "%s/present", battery_sysfs_path);
 		snprintf(batt_fake_battery_path, PATH_LEN, "%s/pseudo_batt",
